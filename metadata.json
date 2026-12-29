@@ -1,0 +1,6 @@
+{
+  "name": "Nirwana Wedding & Admin Studio",
+  "description": "Aplikasi Undangan Pernikahan Digital interaktif dengan sistem Dashboard Admin mandiri untuk kustomisasi konten real-time, RSVP, dan buku tamu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
