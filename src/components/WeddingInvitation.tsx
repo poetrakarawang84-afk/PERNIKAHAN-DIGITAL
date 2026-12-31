@@ -225,13 +225,6 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
             {data.akad.dateStr}
           </p>
 
-          {/* Guest personalization badge */}
-          {guestName && (
-            <div className="mt-4 px-4 py-1.5 bg-[#1C261E]/80 border border-[#A67C52]/40 rounded-full text-xs text-[#D4BD99] backdrop-blur-xs">
-              Spesial untuk: <span className="font-semibold text-white">{guestName}</span>
-            </div>
-          )}
-
           {/* Hero Feature Image (Melayang) */}
           <motion.div
             initial={{ opacity: 0, scale: 0.92, y: 20 }}
