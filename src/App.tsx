@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { WeddingData, RSVPGuest } from './types';
-import { DEFAULT_WEDDING_DATA, INITIAL_GUESTS_RSVP } from './data/defaultData';
+import { DEFAULT_WEDDING_DATA, INITIAL_GUESTS_RSVP, migrateLegacyAssetUrl } from './data/defaultData';
 import { WeddingCover } from './components/WeddingCover';
 import { WeddingInvitation } from './components/WeddingInvitation';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -23,7 +23,24 @@ export default function App() {
         return {
           ...DEFAULT_WEDDING_DATA,
           ...parsed,
-          backgroundImageUrl: parsed.backgroundImageUrl || DEFAULT_WEDDING_DATA.backgroundImageUrl,
+          coverPhotoUrl: migrateLegacyAssetUrl(parsed.coverPhotoUrl || DEFAULT_WEDDING_DATA.coverPhotoUrl),
+          backgroundImageUrl: migrateLegacyAssetUrl(parsed.backgroundImageUrl || DEFAULT_WEDDING_DATA.backgroundImageUrl),
+          groom: {
+            ...DEFAULT_WEDDING_DATA.groom,
+            ...(parsed.groom || {}),
+            photoUrl: migrateLegacyAssetUrl(parsed.groom?.photoUrl || DEFAULT_WEDDING_DATA.groom.photoUrl),
+          },
+          bride: {
+            ...DEFAULT_WEDDING_DATA.bride,
+            ...(parsed.bride || {}),
+            photoUrl: migrateLegacyAssetUrl(parsed.bride?.photoUrl || DEFAULT_WEDDING_DATA.bride.photoUrl),
+          },
+          galleryPhotos: Array.isArray(parsed.galleryPhotos)
+            ? parsed.galleryPhotos.map((p: WeddingData['galleryPhotos'][number]) => ({
+                ...p,
+                url: migrateLegacyAssetUrl(p.url),
+              }))
+            : DEFAULT_WEDDING_DATA.galleryPhotos,
         };
       }
     } catch {
@@ -51,8 +68,12 @@ export default function App() {
     if (toParam) {
       setGuestName(decodeURIComponent(toParam));
     }
-    // Check if ?admin=true is present in url
-    if (params.get('admin') === 'true' || window.location.hash === '#admin') {
+    // Check if ?admin=true, #admin, or /admin path is used
+    if (
+      params.get('admin') === 'true' ||
+      window.location.hash === '#admin' ||
+      window.location.pathname.replace(/\/+$/, '') === '/admin'
+    ) {
       setViewMode('admin');
     }
   }, []);

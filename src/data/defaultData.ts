@@ -1,9 +1,27 @@
 import { WeddingData, RSVPGuest } from '../types';
+import heroWeddingCoupleImg from '../assets/images/hero_wedding_couple_1792984354361.jpg';
+import groomPortraitImg from '../assets/images/groom_portrait_1792984355220.jpg';
+import bridePortraitImg from '../assets/images/bride_portrait_1792984355581.jpg';
+import preweddingBeachImg from '../assets/images/prewedding_beach_1792984356566.jpg';
+import preweddingGardenImg from '../assets/images/prewedding_garden_1792984356091.jpg';
+
+const LEGACY_ASSET_MAP: Record<string, string> = {
+  '/src/assets/images/hero_wedding_couple_1792984354361.jpg': heroWeddingCoupleImg,
+  '/src/assets/images/groom_portrait_1792984355220.jpg': groomPortraitImg,
+  '/src/assets/images/bride_portrait_1792984355581.jpg': bridePortraitImg,
+  '/src/assets/images/prewedding_beach_1792984356566.jpg': preweddingBeachImg,
+  '/src/assets/images/prewedding_garden_1792984356091.jpg': preweddingGardenImg,
+};
+
+export function migrateLegacyAssetUrl(url?: string): string {
+  if (!url) return '';
+  return LEGACY_ASSET_MAP[url] || url;
+}
 
 export const DEFAULT_WEDDING_DATA: WeddingData = {
   invitationTitle: 'The Wedding Celebration',
   weddingDateIso: '2026-11-28T08:00:00',
-  coverPhotoUrl: '/src/assets/images/hero_wedding_couple_1792984354361.jpg',
+  coverPhotoUrl: heroWeddingCoupleImg,
   backgroundImageUrl: '/assets/aistudio/28f9b6c8ffcbb6baecfe8bda7deae4e4_6e459051.jpg',
   sacredVerseArabic: 'وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً',
   sacredVerseTranslation: 'Dan di antara tanda-tanda kebesaran-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri, agar kamu cenderung dan merasa tenteram kepadanya, dan Dia menjadikan di antaramu rasa kasih dan sayang.',
@@ -16,7 +34,7 @@ export const DEFAULT_WEDDING_DATA: WeddingData = {
     fatherName: 'Bpk. Ir. Bambang Hermanto',
     motherName: 'Ibu Hj. Siti Rahmawati',
     instagram: '@aryapratama.id',
-    photoUrl: '/src/assets/images/groom_portrait_1792984355220.jpg',
+    photoUrl: groomPortraitImg,
   },
   bride: {
     callName: 'Anin',
@@ -26,7 +44,7 @@ export const DEFAULT_WEDDING_DATA: WeddingData = {
     fatherName: 'Bpk. H. Hendra Wijaya',
     motherName: 'Ibu Dra. Retno Astuti',
     instagram: '@anindyasaras',
-    photoUrl: '/src/assets/images/bride_portrait_1792984355581.jpg',
+    photoUrl: bridePortraitImg,
   },
   akad: {
     title: 'Akad Nikah',
@@ -71,31 +89,31 @@ export const DEFAULT_WEDDING_DATA: WeddingData = {
   galleryPhotos: [
     {
       id: 'p1',
-      url: '/src/assets/images/hero_wedding_couple_1792984354361.jpg',
+      url: heroWeddingCoupleImg,
       caption: 'Pelukan hangat dalam keindahan taman bunga di bawah pendar mentari senja.',
       category: 'Akad & Kebaya',
     },
     {
       id: 'p2',
-      url: '/src/assets/images/prewedding_beach_1792984356566.jpg',
+      url: preweddingBeachImg,
       caption: 'Menyusuri hamparan pasir pantai dengan tawa lepas yang abadi.',
       category: 'Casual Beach',
     },
     {
       id: 'p3',
-      url: '/src/assets/images/prewedding_garden_1792984356091.jpg',
+      url: preweddingGardenImg,
       caption: 'Bergandengan tangan melangkah di antara dedaunan hijau nan asri.',
       category: 'Botanical Glasshouse',
     },
     {
       id: 'p4',
-      url: '/src/assets/images/groom_portrait_1792984355220.jpg',
+      url: groomPortraitImg,
       caption: 'Sang mempelai pria dengan setelan bespoke bernuansa gading hangat.',
       category: 'Portrait',
     },
     {
       id: 'p5',
-      url: '/src/assets/images/bride_portrait_1792984355581.jpg',
+      url: bridePortraitImg,
       caption: 'Sang mempelai wanita anggun dalam balutan gaun renda dan buket mawar.',
       category: 'Portrait',
     },
