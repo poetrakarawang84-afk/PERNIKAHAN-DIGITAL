@@ -15,7 +15,6 @@ import {
   Users,
   Compass,
   MessageSquareHeart,
-  ShieldCheck,
   Share2,
 } from 'lucide-react';
 import { WeddingData, RSVPGuest, GalleryPhoto } from '../types';
@@ -30,7 +29,6 @@ interface WeddingInvitationProps {
   guestName: string;
   rsvps: RSVPGuest[];
   onAddRSVP: (newRsvp: Omit<RSVPGuest, 'id' | 'submittedAt'>) => void;
-  onOpenAdmin: () => void;
   showToast: (text: string, type?: 'success' | 'info' | 'error') => void;
 }
 
@@ -39,7 +37,6 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
   guestName,
   rsvps,
   onAddRSVP,
-  onOpenAdmin,
   showToast,
 }) => {
   const resolvedBg = useResolvedMediaUrl(
@@ -171,7 +168,7 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
       <div className="relative z-10">
         {/* Top Navigation Bar adhering to Top Bar Contract */}
         <header className="sticky top-0 z-30 bg-[#111A13]/90 backdrop-blur-md border-b border-[#A67C52]/30 transition-all">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-center md:justify-between gap-4">
           {/* Zone 1: Brand title */}
           <a
             href="#hero"
@@ -190,17 +187,6 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
             <a href="#rsvp" className="hover:text-[#C5A880] transition-colors whitespace-nowrap shrink-0">RSVP & Ucapan</a>
             <a href="#kado" className="hover:text-[#C5A880] transition-colors whitespace-nowrap shrink-0">Kado</a>
           </nav>
-
-          {/* Zone 3: 1 Primary Action (Dashboard Admin button) */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={onOpenAdmin}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#FBF8F3] bg-[#2F2722]/90 hover:bg-[#3D332A] border border-[#A67C52]/40 rounded-full shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span>Kelola Undangan</span>
-            </button>
-          </div>
         </div>
       </header>
 
@@ -1085,15 +1071,8 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
             Beserta segenap keluarga besar kedua mempelai
           </p>
 
-          <div className="pt-10 border-t border-[#A67C52]/20 flex flex-col sm:flex-row items-center justify-between text-xs text-stone-400 gap-4">
-            <span>© 2026 Nirwana Wedding Studio · All Rights Reserved</span>
-            <button
-              onClick={onOpenAdmin}
-              className="inline-flex items-center gap-1.5 text-stone-300 hover:text-white transition-colors cursor-pointer"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span>Akses Dashboard Pengelola (Admin)</span>
-            </button>
+          <div className="pt-10 border-t border-[#A67C52]/20 flex items-center justify-center text-xs text-stone-400">
+            <span>© 2026 Jaya Ningrat · All Rights Reserved</span>
           </div>
         </motion.div>
       </footer>

@@ -240,7 +240,6 @@ export default function App() {
               guestName={guestName}
               rsvps={rsvps}
               onAddRSVP={handleAddRSVP}
-              onOpenAdmin={handleRequestAdmin}
               showToast={showToast}
             />
           )}
