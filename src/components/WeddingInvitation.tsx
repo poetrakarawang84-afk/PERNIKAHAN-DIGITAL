@@ -21,6 +21,7 @@ import {
 import { WeddingData, RSVPGuest, GalleryPhoto } from '../types';
 import { LightboxModal } from './LightboxModal';
 import { LazyImage } from './LazyImage';
+import { useResolvedMediaUrl } from '../utils/mediaStorage';
 import { motion } from 'motion/react';
 
 interface WeddingInvitationProps {
@@ -40,6 +41,8 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
   onOpenAdmin,
   showToast,
 }) => {
+  const resolvedBg = useResolvedMediaUrl(data.backgroundImageUrl || data.coverPhotoUrl);
+
   // Countdown Timer
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
@@ -145,15 +148,17 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
   return (
     <div className="relative min-h-screen text-[#FBF8F3] selection:bg-[#C5A880] selection:text-[#191412] overflow-x-hidden">
       {/* Uploaded Background Layer - Exactly identical to Cover Screen */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <img
-          src={data.backgroundImageUrl || data.coverPhotoUrl}
-          alt="Latar Belakang Pernikahan"
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center"
-        />
+      <div className="fixed inset-0 z-0 pointer-events-none bg-[#111A13]">
+        {resolvedBg && (
+          <img
+            src={resolvedBg}
+            alt="Latar Belakang Pernikahan"
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center"
+          />
+        )}
         {/* Exact same Gradients and Scrim as Cover Screen */}
         <div className="absolute inset-0 bg-gradient-to-b from-[#111A13]/85 via-[#152217]/70 to-[#0F1811]/95" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(12,20,13,0.7)_100%)]" />

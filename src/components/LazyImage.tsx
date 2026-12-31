@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
+import { useResolvedMediaUrl } from '../utils/mediaStorage';
 
 interface LazyImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src: string;
@@ -14,13 +15,19 @@ export const LazyImage: React.FC<LazyImageProps> = ({
   containerClassName = '',
   ...props
 }) => {
+  const resolvedSrc = useResolvedMediaUrl(src);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setIsLoaded(false);
+    setHasError(false);
+  }, [resolvedSrc]);
 
   return (
     <div className={`relative overflow-hidden ${containerClassName}`}>
       {/* Shimmer skeleton placeholder while loading */}
-      {!isLoaded && !hasError && (
+      {(!resolvedSrc || (!isLoaded && !hasError)) && (
         <div className="absolute inset-0 bg-[#162319] animate-pulse flex items-center justify-center z-0">
           <div className="w-5 h-5 border-2 border-[#C5A880]/30 border-t-[#C5A880] rounded-full animate-spin" />
         </div>
@@ -31,9 +38,9 @@ export const LazyImage: React.FC<LazyImageProps> = ({
           <ImageOff className="w-5 h-5 text-[#C5A880]/60 mb-1" />
           <span className="font-light text-[11px]">Gagal memuat foto</span>
         </div>
-      ) : (
+      ) : resolvedSrc ? (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={alt}
           loading="lazy"
           decoding="async"
@@ -45,7 +52,7 @@ export const LazyImage: React.FC<LazyImageProps> = ({
           referrerPolicy="no-referrer"
           {...props}
         />
-      )}
+      ) : null}
     </div>
   );
 };

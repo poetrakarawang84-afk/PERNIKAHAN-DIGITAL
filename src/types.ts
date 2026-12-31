@@ -77,4 +77,5 @@ export interface WeddingData {
   };
   closingMessage: string;
   backgroundMusicUrl: string;
+  backgroundMusicName?: string;
 }

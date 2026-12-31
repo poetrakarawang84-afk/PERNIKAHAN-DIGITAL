@@ -1,6 +1,7 @@
 import React from 'react';
 import { MailOpen, Heart, Sparkles } from 'lucide-react';
 import { WeddingData } from '../types';
+import { useResolvedMediaUrl } from '../utils/mediaStorage';
 
 interface WeddingCoverProps {
   data: WeddingData;
@@ -13,16 +14,20 @@ export const WeddingCover: React.FC<WeddingCoverProps> = ({
   guestName,
   onOpenInvitation,
 }) => {
+  const resolvedBg = useResolvedMediaUrl(data.backgroundImageUrl || data.coverPhotoUrl);
+
   return (
     <div className="relative min-h-screen w-full flex flex-col items-center justify-between overflow-hidden bg-[#241E1A] text-[#FBF8F3]">
       {/* Background Image with Dark Vignette Overlay */}
       <div className="absolute inset-0 z-0">
-        <img
-          src={data.backgroundImageUrl || data.coverPhotoUrl}
-          alt="Cover Background Pernikahan"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center scale-105 transition-transform duration-1000 ease-out animate-in fade-in"
-        />
+        {resolvedBg && (
+          <img
+            src={resolvedBg}
+            alt="Cover Background Pernikahan"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center scale-105 transition-transform duration-1000 ease-out animate-in fade-in"
+          />
+        )}
         {/* Gradients and Scrim for AA contrast on lush grass */}
         <div className="absolute inset-0 bg-gradient-to-b from-[#111A13]/85 via-[#152217]/70 to-[#0F1811]/95" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(12,20,13,0.7)_100%)]" />

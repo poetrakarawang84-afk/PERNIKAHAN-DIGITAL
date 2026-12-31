@@ -7,6 +7,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AudioPlayer } from './components/AudioPlayer';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { weddingAudio } from './utils/audio';
+import { clearAllMediaFiles } from './utils/mediaStorage';
 import { Lock, KeyRound, X } from 'lucide-react';
 
 const STORAGE_KEY_DATA = 'nirwana_wedding_data_v2';
@@ -114,15 +115,21 @@ export default function App() {
 
   // Admin Data Actions
   const handleSaveData = (newData: WeddingData) => {
+    const musicChanged = newData.backgroundMusicUrl !== weddingData.backgroundMusicUrl;
     setWeddingData(newData);
     try {
       localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(newData));
     } catch {
-      // storage error
+      showToast('Penyimpanan browser penuh. Coba hapus beberapa data lama.', 'error');
+    }
+    if (musicChanged && weddingAudio.getIsPlaying()) {
+      weddingAudio.start(newData.backgroundMusicUrl);
     }
   };
 
   const handleResetData = () => {
+    weddingAudio.pause();
+    void clearAllMediaFiles();
     setWeddingData(DEFAULT_WEDDING_DATA);
     setRsvps(INITIAL_GUESTS_RSVP);
     try {

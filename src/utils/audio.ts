@@ -1,9 +1,13 @@
+import { resolveMediaUrl } from './mediaStorage';
+
 // Audio utility providing both Web Audio API melodic synthesizer and HTMLAudioElement playback
 class WeddingSoundtrack {
   private audioCtx: AudioContext | null = null;
   private isPlaying = false;
   private timerId: number | null = null;
   private audioEl: HTMLAudioElement | null = null;
+  private currentCustomRef = '';
+  private currentResolvedSrc = '';
   private listeners: ((playing: boolean) => void)[] = [];
 
   // Romantic Pentatonic Canon chord progression notes (Hz)
@@ -43,13 +47,34 @@ class WeddingSoundtrack {
     return this.isPlaying;
   }
 
-  public playCustomAudio(url: string) {
-    if (!this.audioEl) {
-      this.audioEl = new Audio(url);
-      this.audioEl.loop = true;
-    } else {
-      this.audioEl.src = url;
+  private stopSynthTimer() {
+    if (this.timerId) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
     }
+  }
+
+  public async playCustomAudio(urlRef: string) {
+    this.stopSynthTimer();
+    const resolved = await resolveMediaUrl(urlRef);
+    if (!resolved) {
+      this.startSynth();
+      return;
+    }
+
+    if (!this.audioEl) {
+      this.audioEl = new Audio(resolved);
+      this.audioEl.loop = true;
+      this.currentCustomRef = urlRef;
+      this.currentResolvedSrc = resolved;
+    } else if (this.currentCustomRef !== urlRef || this.currentResolvedSrc !== resolved) {
+      this.audioEl.pause();
+      this.audioEl.src = resolved;
+      this.audioEl.currentTime = 0;
+      this.currentCustomRef = urlRef;
+      this.currentResolvedSrc = resolved;
+    }
+
     this.audioEl
       .play()
       .then(() => {
@@ -57,21 +82,27 @@ class WeddingSoundtrack {
         this.notify();
       })
       .catch(() => {
-        // Fallback to synth if external file fails
+        // Fallback to synth if custom audio cannot play
         this.startSynth();
       });
   }
 
   public start(customUrl?: string) {
     if (customUrl && customUrl.trim().length > 5) {
-      this.playCustomAudio(customUrl);
+      void this.playCustomAudio(customUrl.trim());
       return;
+    }
+    if (this.audioEl) {
+      this.audioEl.pause();
+      this.currentCustomRef = '';
+      this.currentResolvedSrc = '';
     }
     this.startSynth();
   }
 
   private startSynth() {
     try {
+      this.stopSynthTimer();
       if (!this.audioCtx) {
         const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         this.audioCtx = new AudioContextClass();
@@ -126,10 +157,7 @@ class WeddingSoundtrack {
 
   public pause() {
     this.isPlaying = false;
-    if (this.timerId) {
-      clearTimeout(this.timerId);
-      this.timerId = null;
-    }
+    this.stopSynthTimer();
     if (this.audioEl) {
       this.audioEl.pause();
     }

@@ -21,8 +21,37 @@ import {
   Pin,
   Smartphone,
   Monitor,
+  Upload,
+  Music,
+  Loader2,
+  X,
+  Volume2,
 } from 'lucide-react';
 import { WeddingData, RSVPGuest, GalleryPhoto, LoveStoryItem, BankAccount } from '../types';
+import {
+  uploadImageToStorage,
+  uploadAudioToStorage,
+  useResolvedMediaUrl,
+  isIdbMediaRef,
+  getMediaMeta,
+  formatFileSize,
+} from '../utils/mediaStorage';
+
+const ResolvedImg: React.FC<{
+  src: string;
+  alt: string;
+  className?: string;
+}> = ({ src, alt, className }) => {
+  const resolved = useResolvedMediaUrl(src);
+  if (!resolved) {
+    return (
+      <div className={`bg-stone-200 animate-pulse flex items-center justify-center ${className || ''}`}>
+        <ImageIcon className="w-4 h-4 text-stone-400" />
+      </div>
+    );
+  }
+  return <img src={resolved} alt={alt} referrerPolicy="no-referrer" className={className} />;
+};
 
 interface AdminDashboardProps {
   initialData: WeddingData;
@@ -41,6 +70,7 @@ type AdminTab =
   | 'mempelai'
   | 'acara'
   | 'galeri_cerita'
+  | 'musik'
   | 'kado'
   | 'rsvp'
   | 'generator'
@@ -86,6 +116,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newStoryYear, setNewStoryYear] = useState('');
   const [newStoryTitle, setNewStoryTitle] = useState('');
   const [newStoryContent, setNewStoryContent] = useState('');
+
+  // Upload states
+  const [uploadingField, setUploadingField] = useState<string | null>(null);
+  const [isDraggingGallery, setIsDraggingGallery] = useState(false);
+  const [isDraggingMusic, setIsDraggingMusic] = useState(false);
+  const [musicMeta, setMusicMeta] = useState<{ name: string; type: string; size: number } | null>(null);
+  const resolvedMusicPreviewUrl = useResolvedMediaUrl(data.backgroundMusicUrl);
+
+  React.useEffect(() => {
+    let active = true;
+    if (isIdbMediaRef(data.backgroundMusicUrl)) {
+      getMediaMeta(data.backgroundMusicUrl).then((meta) => {
+        if (active) setMusicMeta(meta);
+      });
+    } else {
+      setMusicMeta(null);
+    }
+    return () => {
+      active = false;
+    };
+  }, [data.backgroundMusicUrl]);
 
   // Stats calculation
   const totalRsvp = rsvps.length;
@@ -158,6 +209,117 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       galleryPhotos: data.galleryPhotos.filter((p) => p.id !== id),
     });
     showToast('Foto dihapus dari galeri.', 'info');
+  };
+
+  // Upload single image helper (for portraits, cover, background, replace gallery photo)
+  const handleSingleImageUpload = async (
+    file: File | undefined,
+    fieldKey: string,
+    onDone: (ref: string) => void,
+    label: string
+  ) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('Pilih file gambar (JPG, PNG, WebP, atau GIF).', 'error');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      showToast('Ukuran foto maksimal 20 MB.', 'error');
+      return;
+    }
+    setUploadingField(fieldKey);
+    try {
+      const ref = await uploadImageToStorage(file);
+      onDone(ref);
+      showToast(`${label} berhasil diunggah! Klik "Simpan Perubahan" untuk menerapkan.`, 'success');
+    } catch {
+      showToast(`Gagal mengunggah ${label}. Coba gunakan file lain.`, 'error');
+    } finally {
+      setUploadingField(null);
+    }
+  };
+
+  // Upload multiple photos directly into gallery
+  const handleMultipleGalleryUpload = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    if (files.length === 0) {
+      showToast('Tidak ada file gambar valid yang dipilih.', 'error');
+      return;
+    }
+    setUploadingField('gallery-multi');
+    try {
+      const newItems: GalleryPhoto[] = [];
+      let skipped = 0;
+      for (const file of files) {
+        if (file.size > 20 * 1024 * 1024) {
+          skipped += 1;
+          continue;
+        }
+        const ref = await uploadImageToStorage(file);
+        const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim();
+        newItems.push({
+          id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          url: ref,
+          caption: newPhotoCaption.trim() || cleanName || 'Momen bahagia',
+          category: newPhotoCategory.trim() || 'Prewedding',
+        });
+      }
+      if (newItems.length > 0) {
+        setData((prev) => ({
+          ...prev,
+          galleryPhotos: [...prev.galleryPhotos, ...newItems],
+        }));
+        setNewPhotoCaption('');
+        showToast(
+          `${newItems.length} foto berhasil diunggah ke galeri!${skipped > 0 ? ` (${skipped} dilewati >20MB)` : ''} Jangan lupa klik Simpan Perubahan.`,
+          'success'
+        );
+      } else {
+        showToast('Semua file melebihi batas ukuran 20 MB.', 'error');
+      }
+    } catch {
+      showToast('Gagal mengunggah beberapa foto ke penyimpanan browser.', 'error');
+    } finally {
+      setUploadingField(null);
+    }
+  };
+
+  // Upload background music file
+  const handleBackgroundMusicUpload = async (file?: File) => {
+    if (!file) return;
+    const isAudioMime = file.type.startsWith('audio/');
+    const isAudioExt = /\.(mp3|wav|m4a|ogg|aac|flac|opus)$/i.test(file.name);
+    if (!isAudioMime && !isAudioExt) {
+      showToast('Pilih file audio yang valid (MP3, WAV, M4A, OGG, AAC).', 'error');
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      showToast('Ukuran file musik maksimal 30 MB.', 'error');
+      return;
+    }
+    setUploadingField('music');
+    try {
+      const ref = await uploadAudioToStorage(file);
+      setData((prev) => ({
+        ...prev,
+        backgroundMusicUrl: ref,
+        backgroundMusicName: file.name,
+      }));
+      showToast(`Musik "${file.name}" berhasil diunggah! Klik "Simpan Perubahan" untuk menerapkan.`, 'success');
+    } catch {
+      showToast('Gagal menyimpan file musik di browser.', 'error');
+    } finally {
+      setUploadingField(null);
+    }
+  };
+
+  const handleClearBackgroundMusic = () => {
+    setData((prev) => ({
+      ...prev,
+      backgroundMusicUrl: '',
+      backgroundMusicName: '',
+    }));
+    showToast('Musik latar dikembalikan ke alunan musik bawaan.', 'info');
   };
 
   // Add love story
@@ -349,6 +511,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
 
           <button
+            onClick={() => setActiveTab('musik')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'musik'
+                ? 'bg-[#4A3B32] text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+            }`}
+          >
+            <Music className="w-3.5 h-3.5" />
+            <span>Musik Latar</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('kado')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'kado'
@@ -442,10 +616,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <div className="p-4 rounded-xl bg-[#FBF8F3] border border-[#EADBC8] flex items-center gap-4">
                   <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-[#A67C52]/30">
-                    <img
+                    <ResolvedImg
                       src={data.coverPhotoUrl}
                       alt="Cover"
-                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -530,7 +703,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="p-5 rounded-xl bg-stone-50 border border-stone-200 space-y-4">
                 <div className="flex items-center gap-3 pb-3 border-b border-stone-200">
                   <div className="w-12 h-12 rounded-full overflow-hidden border border-stone-300 shrink-0">
-                    <img src={data.groom.photoUrl} alt="Groom" className="w-full h-full object-cover" />
+                    <ResolvedImg src={data.groom.photoUrl} alt="Groom" className="w-full h-full object-cover" />
                   </div>
                   <div>
                     <h3 className="font-semibold text-sm text-[#3D332A]">Mempelai Pria</h3>
@@ -612,7 +785,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-medium text-stone-700 mb-1">Instagram (@)</label>
                     <input
@@ -625,15 +798,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">URL Foto Profil Pria</label>
-                    <input
-                      type="text"
-                      value={data.groom.photoUrl}
-                      onChange={(e) =>
-                        setData({ ...data, groom: { ...data.groom, photoUrl: e.target.value } })
-                      }
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
-                    />
+                    <label className="block text-xs font-medium text-stone-700 mb-1">Foto Profil Pria (Upload atau URL)</label>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#4A3B32] hover:bg-[#32261F] rounded-lg transition-colors cursor-pointer shrink-0">
+                        {uploadingField === 'groom' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                        <span>Upload</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            void handleSingleImageUpload(
+                              f,
+                              'groom',
+                              (ref) => setData((prev) => ({ ...prev, groom: { ...prev.groom, photoUrl: ref } })),
+                              'Foto Mempelai Pria'
+                            );
+                          }}
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        value={isIdbMediaRef(data.groom.photoUrl) ? '' : data.groom.photoUrl}
+                        placeholder={isIdbMediaRef(data.groom.photoUrl) ? 'Foto terunggah dari perangkat' : 'https://...'}
+                        onChange={(e) =>
+                          setData({ ...data, groom: { ...data.groom, photoUrl: e.target.value } })
+                        }
+                        className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -642,7 +837,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="p-5 rounded-xl bg-stone-50 border border-stone-200 space-y-4">
                 <div className="flex items-center gap-3 pb-3 border-b border-stone-200">
                   <div className="w-12 h-12 rounded-full overflow-hidden border border-stone-300 shrink-0">
-                    <img src={data.bride.photoUrl} alt="Bride" className="w-full h-full object-cover" />
+                    <ResolvedImg src={data.bride.photoUrl} alt="Bride" className="w-full h-full object-cover" />
                   </div>
                   <div>
                     <h3 className="font-semibold text-sm text-[#3D332A]">Mempelai Wanita</h3>
@@ -724,7 +919,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-medium text-stone-700 mb-1">Instagram (@)</label>
                     <input
@@ -737,15 +932,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-stone-700 mb-1">URL Foto Profil Wanita</label>
-                    <input
-                      type="text"
-                      value={data.bride.photoUrl}
-                      onChange={(e) =>
-                        setData({ ...data, bride: { ...data.bride, photoUrl: e.target.value } })
-                      }
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
-                    />
+                    <label className="block text-xs font-medium text-stone-700 mb-1">Foto Profil Wanita (Upload atau URL)</label>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#4A3B32] hover:bg-[#32261F] rounded-lg transition-colors cursor-pointer shrink-0">
+                        {uploadingField === 'bride' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                        <span>Upload</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            void handleSingleImageUpload(
+                              f,
+                              'bride',
+                              (ref) => setData((prev) => ({ ...prev, bride: { ...prev.bride, photoUrl: ref } })),
+                              'Foto Mempelai Wanita'
+                            );
+                          }}
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        value={isIdbMediaRef(data.bride.photoUrl) ? '' : data.bride.photoUrl}
+                        placeholder={isIdbMediaRef(data.bride.photoUrl) ? 'Foto terunggah dari perangkat' : 'https://...'}
+                        onChange={(e) =>
+                          setData({ ...data, bride: { ...data.bride, photoUrl: e.target.value } })
+                        }
+                        className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -775,7 +992,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-stone-700 mb-1">Sumber Ayat (e.g. QS. Ar-Rum: 21)</label>
                   <input
@@ -786,29 +1003,79 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">URL Foto Sampul (Cover Hero)</label>
-                  <input
-                    type="text"
-                    value={data.coverPhotoUrl}
-                    onChange={(e) => setData({ ...data, coverPhotoUrl: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-stone-700 mb-1">
-                    URL Latar Belakang / Background Tema Undangan
-                  </label>
-                  <div className="flex items-center gap-3">
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Foto Sampul / Hero Cover (Upload atau URL)</label>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#4A3B32] hover:bg-[#32261F] rounded-lg transition-colors cursor-pointer shrink-0">
+                      {uploadingField === 'cover' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                      <span>Upload</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          void handleSingleImageUpload(
+                            f,
+                            'cover',
+                            (ref) => setData((prev) => ({ ...prev, coverPhotoUrl: ref })),
+                            'Foto Sampul Cover'
+                          );
+                        }}
+                      />
+                    </label>
                     <input
                       type="text"
-                      value={data.backgroundImageUrl || ''}
+                      value={isIdbMediaRef(data.coverPhotoUrl) ? '' : data.coverPhotoUrl}
+                      placeholder={isIdbMediaRef(data.coverPhotoUrl) ? 'Foto terunggah dari perangkat' : 'https://...'}
+                      onChange={(e) => setData({ ...data, coverPhotoUrl: e.target.value })}
+                      className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+                    />
+                    {data.coverPhotoUrl && (
+                      <div className="w-9 h-9 rounded-lg overflow-hidden border border-stone-300 shrink-0">
+                        <ResolvedImg
+                          src={data.coverPhotoUrl}
+                          alt="Thumbnail Cover"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                    Latar Belakang / Background Tema Undangan (Upload atau URL)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#4A3B32] hover:bg-[#32261F] rounded-lg transition-colors cursor-pointer shrink-0">
+                      {uploadingField === 'bg' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                      <span>Upload</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          void handleSingleImageUpload(
+                            f,
+                            'bg',
+                            (ref) => setData((prev) => ({ ...prev, backgroundImageUrl: ref })),
+                            'Latar Belakang Undangan'
+                          );
+                        }}
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={isIdbMediaRef(data.backgroundImageUrl) ? '' : (data.backgroundImageUrl || '')}
                       onChange={(e) => setData({ ...data, backgroundImageUrl: e.target.value })}
-                      placeholder="/assets/aistudio/28f9b6c8ffcbb6baecfe8bda7deae4e4_6e459051.jpg"
-                      className="flex-1 px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+                      placeholder={isIdbMediaRef(data.backgroundImageUrl) ? 'Background terunggah dari perangkat' : '/assets/aistudio/28f9b6c8ffcbb6baecfe8bda7deae4e4_6e459051.jpg'}
+                      className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
                     />
                     {data.backgroundImageUrl && (
                       <div className="w-10 h-10 rounded-lg overflow-hidden border border-stone-300 shrink-0">
-                        <img
+                        <ResolvedImg
                           src={data.backgroundImageUrl}
                           alt="Thumbnail Background"
                           className="w-full h-full object-cover"
@@ -1031,65 +1298,188 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </span>
               </div>
 
-              {/* Add Photo Form */}
-              <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 mb-6">
-                <h3 className="text-xs font-semibold text-stone-800 uppercase tracking-wider mb-3">
-                  + Tambah Foto Galeri Baru
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] text-stone-600 mb-1">URL Foto (Gambar)</label>
+              {/* Add Photo Form: Multi Upload Dropzone + Optional URL */}
+              <div className="p-4 sm:p-5 rounded-xl bg-stone-50 border border-stone-200 mb-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-stone-800 uppercase tracking-wider">
+                    + Upload Foto Galeri (Bisa Banyak Sekaligus)
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <label className="text-[11px] text-stone-600 whitespace-nowrap">Kategori Default:</label>
                     <input
                       type="text"
-                      placeholder="https://... atau /src/assets/images/..."
-                      value={newPhotoUrl}
-                      onChange={(e) => setNewPhotoUrl(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-stone-600 mb-1">Kategori</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Akad, Resepsi, Pantai"
+                      placeholder="e.g. Prewedding, Akad"
                       value={newPhotoCategory}
                       onChange={(e) => setNewPhotoCategory(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+                      className="w-36 px-2.5 py-1.5 text-xs rounded-lg border border-stone-300 bg-white"
                     />
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center gap-3">
+                {/* Drag & Drop / Multi-file Upload Zone */}
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDraggingGallery(true);
+                  }}
+                  onDragLeave={() => setIsDraggingGallery(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDraggingGallery(false);
+                    if (e.dataTransfer.files?.length) {
+                      void handleMultipleGalleryUpload(e.dataTransfer.files);
+                    }
+                  }}
+                  className={`flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed transition-all cursor-pointer text-center ${
+                    isDraggingGallery
+                      ? 'border-[#A67C52] bg-[#F5EFEB]'
+                      : 'border-stone-300 bg-white hover:border-[#A67C52]/70 hover:bg-[#FBF8F3]'
+                  }`}
+                >
+                  {uploadingField === 'gallery-multi' ? (
+                    <>
+                      <Loader2 className="w-7 h-7 text-[#A67C52] animate-spin mb-2" />
+                      <span className="text-xs font-semibold text-[#3D332A]">Mengompres & mengunggah foto...</span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="w-11 h-11 rounded-full bg-[#F5EFEB] flex items-center justify-center text-[#A67C52] mb-2">
+                        <Upload className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-semibold text-[#3D332A]">
+                        Klik untuk pilih foto dari galeri HP / komputer
+                      </span>
+                      <span className="text-[11px] text-stone-500 mt-0.5">
+                        Atau seret & lepas beberapa foto ke sini (JPG, PNG, WebP · maks 20 MB per foto)
+                      </span>
+                    </>
+                  )}
                   <input
-                    type="text"
-                    placeholder="Deskripsi / Caption foto singkat..."
-                    value={newPhotoCaption}
-                    onChange={(e) => setNewPhotoCaption(e.target.value)}
-                    className="flex-1 px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={uploadingField === 'gallery-multi'}
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files?.length) {
+                        void handleMultipleGalleryUpload(e.target.files);
+                      }
+                      e.target.value = '';
+                    }}
                   />
-                  <button
-                    onClick={handleAddPhoto}
-                    className="px-4 py-2 bg-[#4A3B32] hover:bg-[#32261F] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    Simpan Foto
-                  </button>
+                </label>
+
+                {/* Optional URL input fallback */}
+                <div className="pt-3 border-t border-stone-200">
+                  <span className="block text-[11px] font-medium text-stone-500 mb-2">
+                    Atau tambahkan lewat tautan URL gambar:
+                  </span>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <input
+                      type="text"
+                      placeholder="https://... atau /assets/..."
+                      value={newPhotoUrl}
+                      onChange={(e) => setNewPhotoUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Caption singkat (opsional)"
+                      value={newPhotoCaption}
+                      onChange={(e) => setNewPhotoCaption(e.target.value)}
+                      className="sm:w-52 px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+                    />
+                    <button
+                      onClick={handleAddPhoto}
+                      className="px-4 py-2 bg-[#4A3B32] hover:bg-[#32261F] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Tambah URL
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Photo List Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+              {/* Photo List Grid with Replace, Edit Caption/Category, and Delete */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {data.galleryPhotos.map((photo) => (
-                  <div key={photo.id} className="group relative rounded-xl overflow-hidden border border-stone-200 bg-stone-100 aspect-square">
-                    <img src={photo.url} alt={photo.caption} className="w-full h-full object-cover" />
-                    <button
-                      onClick={() => handleDeletePhoto(photo.id)}
-                      className="absolute top-2 right-2 p-1.5 rounded-lg bg-rose-600/90 text-white hover:bg-rose-700 opacity-90 transition-opacity cursor-pointer shadow-sm"
-                      title="Hapus foto ini"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                    <div className="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-black/80 to-transparent text-[11px] text-white truncate">
-                      {photo.category}
+                  <div key={photo.id} className="group rounded-xl overflow-hidden border border-stone-200 bg-white shadow-xs flex flex-col">
+                    <div className="relative aspect-[4/3] bg-stone-100 overflow-hidden">
+                      <ResolvedImg src={photo.url} alt={photo.caption} className="w-full h-full object-cover" />
+                      <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        <label
+                          className="p-1.5 rounded-lg bg-white/95 text-[#3D332A] hover:bg-[#F5EFEB] transition-colors cursor-pointer shadow-sm border border-stone-200"
+                          title="Ganti foto ini (upload dari perangkat)"
+                        >
+                          {uploadingField === `replace-${photo.id}` ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#A67C52]" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5" />
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              void handleSingleImageUpload(
+                                f,
+                                `replace-${photo.id}`,
+                                (ref) =>
+                                  setData((prev) => ({
+                                    ...prev,
+                                    galleryPhotos: prev.galleryPhotos.map((p) =>
+                                      p.id === photo.id ? { ...p, url: ref } : p
+                                    ),
+                                  })),
+                                'Foto galeri'
+                              );
+                            }}
+                          />
+                        </label>
+                        <button
+                          onClick={() => handleDeletePhoto(photo.id)}
+                          className="p-1.5 rounded-lg bg-rose-600/90 text-white hover:bg-rose-700 transition-colors cursor-pointer shadow-sm"
+                          title="Hapus foto ini"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {isIdbMediaRef(photo.url) && (
+                        <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-medium backdrop-blur-xs">
+                          Terunggah
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-2.5 space-y-1.5">
+                      <input
+                        type="text"
+                        value={photo.category}
+                        onChange={(e) =>
+                          setData((prev) => ({
+                            ...prev,
+                            galleryPhotos: prev.galleryPhotos.map((p) =>
+                              p.id === photo.id ? { ...p, category: e.target.value } : p
+                            ),
+                          }))
+                        }
+                        placeholder="Kategori"
+                        className="w-full px-2 py-1 text-[11px] font-semibold text-[#785A46] rounded-md border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#A67C52]"
+                      />
+                      <input
+                        type="text"
+                        value={photo.caption}
+                        onChange={(e) =>
+                          setData((prev) => ({
+                            ...prev,
+                            galleryPhotos: prev.galleryPhotos.map((p) =>
+                              p.id === photo.id ? { ...p, caption: e.target.value } : p
+                            ),
+                          }))
+                        }
+                        placeholder="Keterangan foto"
+                        className="w-full px-2 py-1 text-[11px] text-stone-600 rounded-md border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#A67C52]"
+                      />
                     </div>
                   </div>
                 ))}
@@ -1172,6 +1562,148 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: MUSIK LATAR */}
+        {activeTab === 'musik' && (
+          <div className="space-y-6 bg-white p-6 sm:p-8 rounded-2xl border border-stone-200 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#3D332A]">Pengaturan Musik Latar Undangan</h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Upload lagu pilihan Anda (MP3, WAV, M4A, OGG) agar otomatis diputar saat tamu membuka undangan
+                </p>
+              </div>
+              {data.backgroundMusicUrl && (
+                <button
+                  onClick={handleClearBackgroundMusic}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition-colors cursor-pointer self-start"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Gunakan Musik Bawaan</span>
+                </button>
+              )}
+            </div>
+
+            {/* Active Track Status */}
+            <div className="p-4 sm:p-5 rounded-xl bg-[#FBF8F3] border border-[#EADBC8] space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-full bg-[#4A3B32] text-[#C5A880] flex items-center justify-center shrink-0">
+                  <Volume2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-[11px] uppercase tracking-wider font-semibold text-[#A67C52] block">
+                    Musik Aktif Saat Ini
+                  </span>
+                  {data.backgroundMusicUrl ? (
+                    <>
+                      <p className="text-sm font-semibold text-[#3D332A] truncate">
+                        {musicMeta?.name || data.backgroundMusicName || data.backgroundMusicUrl}
+                      </p>
+                      <p className="text-[11px] text-stone-500">
+                        {isIdbMediaRef(data.backgroundMusicUrl)
+                          ? `File terunggah di perangkat${musicMeta ? ` · ${formatFileSize(musicMeta.size)}` : ''}`
+                          : 'Tautan audio eksternal (URL)'}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-semibold text-[#3D332A]">
+                        Melodi Akustik Romantis (Bawaan)
+                      </p>
+                      <p className="text-[11px] text-stone-500">
+                        Diputar otomatis apabila belum ada file musik kustom yang diunggah.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {resolvedMusicPreviewUrl && (
+                <div className="pt-2">
+                  <audio
+                    key={resolvedMusicPreviewUrl}
+                    controls
+                    src={resolvedMusicPreviewUrl}
+                    className="w-full h-10"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Upload Dropzone */}
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingMusic(true);
+              }}
+              onDragLeave={() => setIsDraggingMusic(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingMusic(false);
+                const f = e.dataTransfer.files?.[0];
+                if (f) void handleBackgroundMusicUpload(f);
+              }}
+              className={`flex flex-col items-center justify-center p-8 rounded-2xl border-2 border-dashed transition-all cursor-pointer text-center ${
+                isDraggingMusic
+                  ? 'border-[#A67C52] bg-[#F5EFEB]'
+                  : 'border-stone-300 bg-stone-50 hover:border-[#A67C52]/70 hover:bg-[#FBF8F3]'
+              }`}
+            >
+              {uploadingField === 'music' ? (
+                <>
+                  <Loader2 className="w-8 h-8 text-[#A67C52] animate-spin mb-2" />
+                  <span className="text-sm font-semibold text-[#3D332A]">Menyimpan file musik...</span>
+                </>
+              ) : (
+                <>
+                  <div className="w-12 h-12 rounded-full bg-[#F5EFEB] flex items-center justify-center text-[#A67C52] mb-3">
+                    <Music className="w-6 h-6" />
+                  </div>
+                  <span className="text-sm font-semibold text-[#3D332A]">
+                    Klik untuk upload file musik dari HP / komputer
+                  </span>
+                  <span className="text-xs text-stone-500 mt-1">
+                    Atau seret & lepas file ke sini · Format MP3, WAV, M4A, OGG, AAC (maks 30 MB)
+                  </span>
+                </>
+              )}
+              <input
+                type="file"
+                accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac,.flac"
+                disabled={uploadingField === 'music'}
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  void handleBackgroundMusicUpload(f);
+                }}
+              />
+            </label>
+
+            {/* Optional external audio URL */}
+            <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+              <label className="block text-xs font-medium text-stone-700">
+                Atau masukkan tautan URL file audio langsung (.mp3 / stream)
+              </label>
+              <input
+                type="url"
+                value={isIdbMediaRef(data.backgroundMusicUrl) ? '' : data.backgroundMusicUrl}
+                onChange={(e) =>
+                  setData((prev) => ({
+                    ...prev,
+                    backgroundMusicUrl: e.target.value,
+                    backgroundMusicName: '',
+                  }))
+                }
+                placeholder="https://contoh.com/lagu-pernikahan.mp3"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+              />
+              <span className="text-[11px] text-stone-500 block">
+                Setelah mengunggah musik, jangan lupa klik tombol <strong>Simpan Perubahan</strong> di bagian atas.
+              </span>
             </div>
           </div>
         )}
