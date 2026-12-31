@@ -617,7 +617,7 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
       </section>
 
       {/* Love Story Timeline */}
-      <section id="cerita" className="py-20 px-4">
+      <section id="cerita" className="py-20 px-4 overflow-x-hidden">
         <div className="max-w-3xl mx-auto">
           <div className="text-center max-w-xl mx-auto mb-16">
             <span className="text-xs uppercase tracking-[0.25em] text-[#C5A880] font-semibold">
@@ -631,7 +631,7 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
             </p>
           </div>
 
-          <div className="relative border-l-2 border-[#A67C52]/40 ml-4 sm:ml-32 space-y-12 overflow-hidden py-4">
+          <div className="relative border-l-2 border-[#A67C52]/40 ml-4 sm:ml-32 space-y-12 py-4">
             {data.loveStories.map((story, idx) => (
               <motion.div
                 key={story.id}
@@ -642,14 +642,14 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
                 className="relative pl-6 sm:pl-8 group"
               >
                 {/* Year Badge as unboxed editorial metadata */}
-                <div className="sm:absolute sm:-left-32 sm:top-0 text-left sm:text-right pr-4 mb-1 sm:mb-0">
+                <div className="sm:absolute sm:-left-32 sm:top-1 sm:w-28 text-left sm:text-right pr-3 mb-1 sm:mb-0">
                   <span className="font-cormorant text-2xl font-bold text-[#C5A880] tabular-nums">
                     {story.year}
                   </span>
                 </div>
 
                 {/* Timeline node dot */}
-                <div className="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-[#1C261E] border-2 border-[#C5A880] group-hover:scale-125 transition-transform" />
+                <div className="absolute -left-[9px] top-2 w-4 h-4 rounded-full bg-[#1C261E] border-2 border-[#C5A880] group-hover:scale-125 transition-transform" />
 
                 <div className={`p-5 rounded-2xl bg-[#1C261E]/85 backdrop-blur-md border border-[#A67C52]/30 shadow-xl hover:border-[#C5A880]/50 transition-all ${idx % 2 === 0 ? 'animate-float-card' : 'animate-float-card-delay'}`}>
                   <h3 className="font-serif text-lg font-semibold text-white">{story.title}</h3>
