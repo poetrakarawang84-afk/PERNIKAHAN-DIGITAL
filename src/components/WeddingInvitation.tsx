@@ -22,6 +22,7 @@ import { WeddingData, RSVPGuest, GalleryPhoto } from '../types';
 import { LightboxModal } from './LightboxModal';
 import { LazyImage } from './LazyImage';
 import { useResolvedMediaUrl } from '../utils/mediaStorage';
+import { DEFAULT_WEDDING_DATA } from '../data/defaultData';
 import { motion } from 'motion/react';
 
 interface WeddingInvitationProps {
@@ -41,7 +42,10 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
   onOpenAdmin,
   showToast,
 }) => {
-  const resolvedBg = useResolvedMediaUrl(data.backgroundImageUrl || data.coverPhotoUrl);
+  const resolvedBg = useResolvedMediaUrl(
+    data.backgroundImageUrl || data.coverPhotoUrl,
+    DEFAULT_WEDDING_DATA.backgroundImageUrl
+  );
 
   // Countdown Timer
   const [timeLeft, setTimeLeft] = useState({
@@ -237,6 +241,8 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
           >
             <LazyImage
               src={data.coverPhotoUrl}
+              fallbackSrc={DEFAULT_WEDDING_DATA.coverPhotoUrl}
+              loading="eager"
               alt="Mempelai Berbahagia"
               containerClassName="w-full h-full"
               className="w-full h-full object-cover object-center"
@@ -295,6 +301,8 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
               <div className="relative w-44 h-44 sm:w-52 sm:h-52 rounded-full overflow-hidden border-4 border-[#C5A880]/60 shadow-xl mb-6">
                 <LazyImage
                   src={data.groom.photoUrl}
+                  fallbackSrc={DEFAULT_WEDDING_DATA.groom.photoUrl}
+                  loading="eager"
                   alt={data.groom.fullName}
                   containerClassName="w-full h-full"
                   className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500"
@@ -359,6 +367,8 @@ export const WeddingInvitation: React.FC<WeddingInvitationProps> = ({
               <div className="relative w-44 h-44 sm:w-52 sm:h-52 rounded-full overflow-hidden border-4 border-[#C5A880]/60 shadow-xl mb-6">
                 <LazyImage
                   src={data.bride.photoUrl}
+                  fallbackSrc={DEFAULT_WEDDING_DATA.bride.photoUrl}
+                  loading="eager"
                   alt={data.bride.fullName}
                   containerClassName="w-full h-full"
                   className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500"

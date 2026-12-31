@@ -251,9 +251,9 @@ export function formatFileSize(bytes: number): string {
  * React hook that resolves `idb://...` media references into usable object URLs.
  * For regular URLs or local asset paths, returns them synchronously with no delay.
  */
-export function useResolvedMediaUrl(src?: string | null): string {
+export function useResolvedMediaUrl(src?: string | null, fallbackSrc = ''): string {
   const [resolved, setResolved] = useState<string>(() => {
-    if (!src) return '';
+    if (!src) return fallbackSrc;
     if (!isIdbMediaRef(src)) return src;
     return objectUrlCache.get(src) || '';
   });
@@ -261,7 +261,7 @@ export function useResolvedMediaUrl(src?: string | null): string {
   useEffect(() => {
     let active = true;
     if (!src) {
-      setResolved('');
+      setResolved(fallbackSrc);
       return;
     }
     if (!isIdbMediaRef(src)) {
@@ -276,13 +276,13 @@ export function useResolvedMediaUrl(src?: string | null): string {
     }
 
     resolveMediaUrl(src).then((url) => {
-      if (active) setResolved(url);
+      if (active) setResolved(url || fallbackSrc);
     });
 
     return () => {
       active = false;
     };
-  }, [src]);
+  }, [src, fallbackSrc]);
 
   return resolved;
 }
